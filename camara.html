@@ -92,69 +92,70 @@ button:disabled{opacity:.5;cursor:not-allowed}
   // Solicita la cámara trasera preferentemente.
   // Si no está disponible, intenta automáticamente con
   // cualquier cámara reconocida por el navegador.
-  async function obtenerCamara() {
+ async function obtenerCamara() {
+  const errores = [];
 
-    const configuraciones = [
-      {
+  const configuraciones = [
+    {
+      nombre: 'Cámara preferida',
+      opciones: {
         audio: false,
         video: {
           facingMode: { ideal: 'environment' },
           width: { ideal: 1600 },
           height: { ideal: 1200 }
         }
-      },
-      {
-        audio: false,
-        video: {
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        }
-      },
-      {
+      }
+    },
+    {
+      nombre: 'Cámara estándar',
+      opciones: {
         audio: false,
         video: true
       }
-    ];
-
-    let ultimoError = null;
-
-    for (let i = 0; i < configuraciones.length; i++) {
-
-      try {
-        detener();
-
-        status.textContent = i === 0
-          ? 'Buscando cámara preferida…'
-          : 'Intentando abrir otra cámara disponible…';
-
-        const nuevoStream =
-          await navigator.mediaDevices.getUserMedia(configuraciones[i]);
-
-        stream = nuevoStream;
-        video.srcObject = stream;
-
-        await video.play();
-
-        return true;
-
-      } catch (error) {
-
-        ultimoError = error;
-        detener();
-
-        // Si el usuario denegó el permiso, no tiene sentido
-        // repetir la solicitud con otras configuraciones.
-        if (
-          error.name === 'NotAllowedError' ||
-          error.name === 'SecurityError'
-        ) {
-          break;
-        }
-      }
     }
+  ];
 
-    throw ultimoError || new Error('No se encontró una cámara disponible.');
+  for (const intento of configuraciones) {
+    try {
+      const nuevoStream =
+        await navigator.mediaDevices.getUserMedia(intento.opciones);
+
+      stream = nuevoStream;
+      video.srcObject = stream;
+      await video.play();
+
+      status.textContent = 'Cámara abierta correctamente.';
+      return true;
+
+    } catch (error) {
+      errores.push(
+        intento.nombre + ': ' +
+        error.name + ' - ' + error.message
+      );
+
+      detener();
+    }
   }
+
+  let dispositivos = [];
+
+  try {
+    const lista = await navigator.mediaDevices.enumerateDevices();
+
+    dispositivos = lista
+      .filter(d => d.kind === 'videoinput')
+      .map(d => d.label || 'Cámara sin nombre');
+  } catch (error) {
+    dispositivos.push('No se pudieron consultar los dispositivos.');
+  }
+
+  throw new Error(
+    errores.join('\n') +
+    '\n\nCámaras detectadas por Chrome: ' +
+    (dispositivos.join(', ') || 'Ninguna')
+  );
+}
 
   function mostrarError(error) {
     let detalle = error && error.message
